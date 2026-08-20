@@ -1,4 +1,4 @@
-#!/bin/usr/python3
+#!/bin/usr/python
 
 """
 LatinQuiz.py - Game to help learn latin vocabulary.
@@ -128,6 +128,8 @@ class LatinMainWindow(QMainWindow):
             self.previous_options = options[:]
 
             self.restart.setEnabled(True)
+
+            self.modus = options[2]
             
             self.start_quiz(options)
 
@@ -140,7 +142,9 @@ class LatinMainWindow(QMainWindow):
         difficulty = (50, 100, 250, 500, 1000)
 
         questions = (25, 50, 1000)
-        
+
+        modi = ('latin_english', 'english_latin')
+
         # These tuples hold the what each option below corresponds to
         # The difficulty is how many words will be chosen for questions
         # the questions will be how many questions the quiz contains
@@ -230,8 +234,25 @@ class LatinMainWindow(QMainWindow):
         self.no_of_q_buttons[0].setChecked(True)
 
         no_of_q_container.setLayout(no_of_q_layout)
-
         options_layout.addWidget(no_of_q_container)
+        
+        id_num = 0
+
+        modus_layout = QVBoxLayout()
+        modus_container = QGroupBox('Modus')
+        modus_container.setToolTip('Game Modus')
+        modus_group = QButtonGroup()
+        self.modus_buttons = (QRadioButton('Latin -> English'), QRadioButton('English -> Latin'))
+
+        for button in self.modus_buttons:
+            modus_group.addButton(button)
+            modus_group.setId(button, id_num)
+            id_num += 1
+            modus_layout.addWidget(button)
+        self.no_of_q_buttons[0].setChecked(True)
+
+        modus_container.setLayout(modus_layout)
+        options_layout.addWidget(modus_container)
 
         ### Start and Cancel Buttons ###
 
@@ -266,7 +287,8 @@ class LatinMainWindow(QMainWindow):
         if choice == 1:
 
             return (difficulty[set_difficulty_group.checkedId()],
-                    questions[no_of_q_group.checkedId()])
+                    questions[no_of_q_group.checkedId()],
+                    modi[modus_group.checkedId()])
 
         else:
 
@@ -281,6 +303,7 @@ class LatinMainWindow(QMainWindow):
 
         message_text = '''
         Software written by Patrick Coyle
+        and marginally extended by Lyding Brumm
 
         LatinWord CSV file obtained from Dickinson College at:
         http://dcc.dickinson.edu/latin-vocabulary-list
@@ -348,17 +371,14 @@ class LatinMainWindow(QMainWindow):
         # Runs the functions related to starting the quiz,
         # This includes import_words and build_questions
 
-        frequency, q_number = options
-
-        # Loads the options into two variables that are used by
-        # each of the functions below.
+        frequency, q_number, modus = options
 
         possible_words = self.import_words(frequency)
         # returns a list of words used for the quiz
 
         if possible_words != None:
 
-            self.questions = self.build_questions(possible_words, q_number)
+            self.questions = self.build_questions(possible_words, q_number, modus)
             # retuns a list containing tuples with the questions
             # and their possible answers.
 
@@ -370,6 +390,7 @@ class LatinMainWindow(QMainWindow):
             self.update_status_bar() 
 
             self.quiz()
+
 
     def import_words(self, frequency):
 
@@ -429,7 +450,7 @@ class LatinMainWindow(QMainWindow):
     
         words_not_found.exec_()
 
-    def build_questions(self, possible_words, q_number):
+    def build_questions(self, possible_words, q_number, modus):
 
         # possible_words: a list containing words used in the quiz.
         # q_number: an int, used to determine the number of questions
@@ -462,10 +483,15 @@ class LatinMainWindow(QMainWindow):
             question_answers = []
 
             for word_pair in chosen_words:
-
-                question_answers.append(word_pair[1])
+                if modus == 'latin_english':
+                    question_answers.append(word_pair[1])
+                elif modus == 'english_latin':
+                    question_answers.append(word_pair[0])
+                else:
+                    raise Exception("Should never be reaced")
                 # Appends just the word definitions to the questions_answered
                 # list. These will appear as the possible question choices
+
 
             questions.append((word_and_def, tuple(question_answers)))
             # Appends the word and it's definition, followed by
@@ -497,6 +523,7 @@ class LatinMainWindow(QMainWindow):
         # The question that is displayed is controlled by question_counter
 
         # Runs the quiz
+        modus = self.modus
 
         self.Quiz.next_question_button.setEnabled(False)
 
@@ -506,15 +533,22 @@ class LatinMainWindow(QMainWindow):
             # Sets the current question, used by the question label
             # to display the word, and to check the player's answer
 
+            print(modus)
+            if modus == 'latin_english':
+                index = 0
+            elif modus == 'english_latin':
+                index = 1
+            else:
+                raise Exception("Should never be reached")
             build_style_sheet = 'font-weight:bold; font-size:{}px;'.format(
-                self.calculate_font_size(self.current_question[0]))
+                self.calculate_font_size(self.current_question[index]))
     
             # calculate_font_size sets the style sheet for the current question
             # based on the lendth of the string.
 
             self.Quiz.word.setStyleSheet(build_style_sheet)
 
-            self.Quiz.word.setText(self.current_question[0])
+            self.Quiz.word.setText(self.current_question[index])
 
             labels = self.questions[self.question_counter][1]
             # labels holds the quesion answers, which is a tuple with 4 strings
@@ -572,7 +606,17 @@ class LatinMainWindow(QMainWindow):
 
         players_choice = label_choice[sender]
 
-        if players_choice == self.current_question[1]:
+        if self.modus == 'latin_english':
+            index = 1
+        elif self.modus == 'english_latin':
+            index = 0
+        else:
+            raise Exception("Should never be reached")
+
+        print(players_choice)
+        print(self.current_question[index])
+
+        if players_choice == self.current_question[index]:
         # self.current_question[1] is the definition of the word that
         # is displayed, and is stored as an object variable
 
@@ -582,12 +626,12 @@ class LatinMainWindow(QMainWindow):
 
             self.incorrect_answers.append(self.current_question)
 
-        self.show_answers(self.current_question[1], players_choice)
+        self.show_answers(self.current_question[index], players_choice)
         # Changes the border around the correct and incorrect answers
 
         self.update_status_bar()
 
-    def next_question(self):
+    def next_question(self, modus):
 
         # Sets up the next question, and removes the borders
         # from correct/incorrect answers.
